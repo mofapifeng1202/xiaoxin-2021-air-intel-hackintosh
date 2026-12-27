@@ -355,7 +355,7 @@ bcdedit /set {bootmgr} path \EFI\Microsoft\Boot\bootmgfw.efi
 | WhateverXe | 0.9.0 | EFI 注入 |
 | WhateverXe-Graphics | 0.4.6 | `/Library/Extensions` + GPUBundles + AuxKC |
 | AMFIAnchor | 0.1.2 | EFI 注入，依赖 Lilu；`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
-| AMFIAnchorInjector | 0.1.2 源码树 | codeless anchor，提供 b00t0x CA |
+| AMFIAnchorInjector | 1.0.0（随 AMFIAnchor 0.1.2 源码树） | codeless anchor，提供 b00t0x CA |
 | AMFIPass | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`，配合 Modern Audio 根补丁 |
 
 **EFI 关键点：**

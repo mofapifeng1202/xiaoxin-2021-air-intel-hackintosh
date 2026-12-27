@@ -56,7 +56,7 @@
 | --- | --- | --- |
 | `WhateverXe.kext` | 0.9.0 | EFI 注入 |
 | `AMFIAnchor.kext` | 0.1.2 | EFI 注入，`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
-| `AMFIAnchorInjector.kext` | 0.1.2 源码树 | codeless，`ExecutablePath = ""`，提供 b00t0x CA anchor |
+| `AMFIAnchorInjector.kext` | 1.0.0（随 AMFIAnchor 0.1.2 源码树） | codeless，`ExecutablePath = ""`，提供 b00t0x CA anchor |
 | `AMFIPass.kext` | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`；保留 OCLP Modern Audio 根补丁时使用 |
 | `AppleIntelTGLCompat.kext` | 0.8.1 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
 | `AppleIntelTGLGraphics.kext` / `Framebuffer.kext` | 16.0.32 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
