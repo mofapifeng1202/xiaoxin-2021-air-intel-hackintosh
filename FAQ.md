@@ -18,22 +18,23 @@
 11. [充满电后反复响"充电"提示音](#11-充满电后反复响充电提示音)
 12. [OpenCore 引导界面键盘没反应 / 触摸板不能用](#12-opencore-引导界面键盘没反应--触摸板不能用)
 13. [F12 里没有 OpenCore / 怎么让 Windows 成为默认启动项](#13-f12-里没有-opencore--怎么让-windows-成为默认启动项)
+14. [2026-12-27 升级：WhateverXe 0.9.0 + Graphics 0.4.6 + AMFIAnchor](#14-2026-12-27-升级whateverxe-090--graphics-046--amfianchor)
 
 ---
 
 ## 1. 为什么必须是 26.7.1，不能升 26.7.2？
 
-WhateverXe 0.6.1 的图形栈只匹配 **26.7.1（build 25G241）**。
-26.7 是 `25G229`，26.7.2 是 `25G332`，ABI 不一致时 `-allow3d` 会直接 panic
-（`IOAccelTask::release` / `IOAcceleratorFamily2`）。
+本机固定在 **macOS 26.7.1（build 25G241）**，搭配 WhateverXe **0.9.0** + WhateverXe-Graphics **0.4.6** 实测可用。
+历史经验是 26.7 / 26.7.2 的 build（`25G229` / `25G332`）与图形驱动 ABI 不一致时，
+`-allow3d` 会直接 panic（`IOAccelTask::release` / `IOAcceleratorFamily2`）。
 
-升级前先确认：
+驱动升级不代表可以顺手升级系统。更新系统或 WEX 前先确认：
 
 ```bash
 sw_vers -buildVersion
 ```
 
-结果必须是 `25G241`。如果 WEX 后续版本明确支持了别的 build，再考虑升级系统。
+本仓库只验证 `25G241`；不要为了追新系统而改动这个组合。
 
 ---
 
@@ -54,10 +55,10 @@ sw_vers -buildVersion
 3. 确认以下条件：
    - `Misc > Security > SecureBootModel = Disabled`
    - `NVRAM > csr-active-config = 03080000`
-   - 加载 `AMFIPass.kext` 1.4.1 Mod（`-amfipassbeta` 视版本需要）
+   - 按当前 WEX 组合使用 `AMFIPass.kext` 官方 1.4.1 + boot-arg `-amfipassbeta`；2026-12-27 起 WEX 0.9.0 还必须同时加载 `AMFIAnchor.kext` + `AMFIAnchorInjector.kext`
    - 安装与系统 build 对应的 KDK（本机为 `KDK_26.7.1_25G241.kdk`）
 4. 使用 WhateverXe 作者的定制版 OCLP：
-   `b00t0x/OpenCore-Legacy-Patcher` **3.0.0-rc.3+m.3**（普通版签名链不匹配）。
+   `b00t0x/OpenCore-Legacy-Patcher` **3.0.0-rc.3+m.3**（最初打 Modern Audio 补丁时使用；2026-12-27 升级 WEX 后没有重打根补丁，仅把 `AMFIPass.kext` 换成 OCLP 官方 1.4.1）。
 5. OCLP → Post-Install Root Patch → 应用 → 重启。
 6. 确认 `AppleHDA.kext` 已恢复、`AppleHDAController` 已加载，外放有声音。
 7. 把 SMBIOS 改回 `MacBookPro16,1`，重启。
@@ -82,7 +83,7 @@ defaults read /System/Library/CoreServices/OpenCore-Legacy-Patcher.plist 2>/dev/
 
 **不需要。**
 
-- 显卡加速由 **WhateverXe 0.6.1 + `-allow3d`** 提供（Iris Xe / Metal 2 / 1536MB）。
+- 显卡加速由 **WhateverXe 0.9.0 + WhateverXe-Graphics 0.4.6 + `-allow3d`** 提供（Iris Xe / Metal 2 / 1536MB）。
 - OCLP 上游已经移除了 Iris Xe 的根补丁，装 OCLP 也不会让核显更好。
 - 本机的 OCLP **只用于声卡的 Modern Audio**。
 
@@ -139,12 +140,19 @@ itlwm.kext（隐藏网卡）+ HeliPort（客户端）
 `-nopsr` / `-noDC9` / `-noAUXDelay` 都实测无效，已回滚。
 详细日志见 [EFI/README.md 文末](EFI/README.md#附加2026-11-04-23302359外接显示实测不可用)。
 
+**2026-12-27 更新**：升级 WhateverXe 0.9.0 + Graphics 0.4.6 后，Tiger Lake 的 HDMI 相关上游 issue 仍未关闭；本次未重新接外接屏实测，按上游状态预期仍不可用。
+
 ---
 
 ## 6. 合盖或关屏后唤醒黑屏怎么办？
 
-**不要主动关屏**（`pmset displaysleepnow` 或系统设置里的"关闭显示器"），
-会触发 WEX 的 AUX 超时 → 链路训练失败 → 黑屏，只能长按电源键。
+**先分清两种情况：**
+
+- **主动关屏 / 显示休眠**：WEX 0.9.0 + Graphics 0.4.6 已在本机实测可正常唤醒
+  （`pmset displaysleepnow` 后背光 `3→0`、显示管理 `4→1`，触发用户活动恢复到 `3/4`）。
+  旧版 0.6.1 会触发 AUX 超时 → 链路训练失败 → 黑屏的问题本次不再出现。
+- **整机深度睡眠 / 合盖睡眠**：WEX 0.9.0 官方仍未合并 Tiger Lake CSB/S0ix 唤醒修复，
+  系统深睡后唤醒黑屏的风险仍在。**不要启整机睡眠**，电源守护必须保留。
 
 **合盖可以**，但前提是整机不睡眠：
 
@@ -335,3 +343,46 @@ bcdedit /set {bootmgr} path \EFI\Microsoft\Boot\bootmgfw.efi
 
 > 如果这套 EFI 是从 **U 盘**使用，建议把 `LauncherOption` 改为 `Disabled`：
 > 个别固件（如 Intel Visual BIOS）会把 OpenCore 启动项当成唯一可见项。
+
+---
+
+## 14. 2026-12-27 升级：WhateverXe 0.9.0 + Graphics 0.4.6 + AMFIAnchor
+
+本次升级的最终组合（两阶段重启验证通过）：
+
+| 组件 | 版本 | 备注 |
+| --- | --- | --- |
+| WhateverXe | 0.9.0 | EFI 注入 |
+| WhateverXe-Graphics | 0.4.6 | `/Library/Extensions` + GPUBundles + AuxKC |
+| AMFIAnchor | 0.1.2 | EFI 注入，依赖 Lilu；`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
+| AMFIAnchorInjector | 0.1.2 源码树 | codeless anchor，提供 b00t0x CA |
+| AMFIPass | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`，配合 Modern Audio 根补丁 |
+
+**EFI 关键点：**
+
+```text
+Kernel/Add 顺序：
+  Lilu → VirtualSMC → AMFIAnchor → AMFIAnchorInjector → AMFIPass → WhateverXe → 其余保持原顺序
+
+boot-args 追加：
+  -amfipassbeta
+```
+
+**系统盘关键点：**
+
+- Graphics 0.4.6 安装包会把 `/Library/Extensions/AppleIntelTGLCompat.kext` 升到 0.8.1，
+  把 Graphics / Framebuffer 升到 16.0.32，并自动重建 AuxKC。
+- 安装包会把 `/Library/Preferences/FeatureFlags/Domain/CoreMedia.plist` 的
+  `AllowOnePassMetalScaling` 设为 `false`。
+- 0.9.0 与 0.6.1、0.4.6 与 0.3.2 **不能混搭**。
+
+**升级后的实测结果：**
+
+- 显卡：Iris Xe 9A49 / Metal 2 / 1536MB / 内屏 1920×1080
+- 音频：内置输出正常（OCLP Modern Audio + AppleALC `layout-id=11`）
+- 主动关屏：`pmset displaysleepnow` 可正常唤醒
+- 外接显示：上游 TGL HDMI issue 仍 open，预期仍不可用
+- 整机深度睡眠/合盖睡眠：官方 0.9.0 未合并 CSB 修复，电源守护继续保留
+
+**回滚注意：** 若要回到 0.6.1 + 0.3.2，需要同时恢复旧 EFI（含旧版 `AMFIPass.kext` `V1.4.1 Mod`）
+并重装 Graphics 0.3.2 pkg，不能只换其中一项。

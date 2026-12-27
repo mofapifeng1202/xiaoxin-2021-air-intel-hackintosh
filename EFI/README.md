@@ -1,8 +1,9 @@
 # 联想小新 Air 14ITL 2021 · macOS Tahoe 26.7.1 黑苹果 EFI
 
-> **备份时间**：2026-11-04 23:30（CST）
-> **备份来源**：120GB 外置安装盘 ESP（`disk2s1`）→ `/Volumes/EFI/EFI`
-> **状态**：显卡 / 电池 / 声音 / Wi-Fi / 蓝牙 / 触摸板 / 合盖 全部可用
+> **备份时间**：2026-12-27（升级后，已脱敏）
+> **备份来源**：内置 ESP（`disk0s1`，卷标 `SYSTEM_DRV`）→ 本仓库 `EFI/`
+> **驱动版本**：WhateverXe **0.9.0** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）**
+> **状态**：显卡 / 电池 / 声音 / Wi-Fi / 蓝牙 / 触摸板 / 合盖 / 主动关屏全部可用（整机深度睡眠仍由电源守护禁用）
 
 ## 机器
 
@@ -23,26 +24,56 @@
 
 - macOS Tahoe **26.7.1 (25G241)**
 - OpenCore **1.0.0**
-- 引导：外置盘 ESP（内置盘 `disk0s1` 仍是 `SYSTEM_DRV`/Windows 引导）
+- WEX 组合：WhateverXe **0.9.0** + WhateverXe-Graphics **0.4.6** + AMFIAnchor **0.1.2**
+- 引导：内置 ESP（`disk0s1`，卷标 `SYSTEM_DRV`）；保留 `EFI/Microsoft` Windows 引导，OC 菜单默认停在 Windows、超时 10 秒
 - 时区：`Asia/Shanghai`
 
 ## 功能状态
 
 | 状态 | 功能 | 说明 |
 | --- | --- | --- |
-| ✅ | 显卡 | Iris Xe / Metal 2 / 1536MB（WhateverXe 0.6.1 + `-allow3d`） |
+| ✅ | 显卡 | Iris Xe / Metal 2 / 1536MB（WhateverXe 0.9.0 + Graphics 0.4.6 + `-allow3d`） |
 | ✅ | 电池 | 正常（已关闭 `_BIF`/`_BST` 重命名） |
 | ✅ | 声音 | 外放 + 耳机麦（OCLP Modern Audio 根补丁 + AppleALC `layout-id=11`） |
 | ❌ | 内置麦克风 | DMIC，硬件无解 |
 | ✅ | Wi-Fi | itlwm 2.3.0 + HeliPort 1.5.0 |
 | ✅ | 蓝牙 | AX201，`THIRD_PARTY_DONGLE`，可配对连接 |
 | ✅ | 触摸板 | I2C `0x2C`，polling 模式 |
-| ✅ | 合盖 | 合盖不睡眠、硬件关屏、开盖即亮（常驻守护钉住 `SleepDisabled=1`，重启自动生效） |
-| ❌ | 外接显示 | 板载 HDMI 与 USB-C DP 均不可用（WEX 限制，见文末） |
-| ⚠️ | 主动关屏 | 显示休眠唤醒黑屏（WEX 上游缺陷，见文末） |
+| ✅ | 合盖 | 合盖不睡眠、硬件关屏、开盖即亮（常驻守护钉住 `SleepDisabled=1`，重启自动生效；0.9.0 仍未合并整机深睡 CSB 修复） |
+| ❌ | 外接显示 | 板载 HDMI 与 USB-C DP 均不可用（WEX 0.9.0 / Graphics 0.4.6 限制，见文末） |
+| ✅ | 主动关屏 | 显示休眠唤醒黑屏已修复（WEX 0.9.0 实测 `pmset displaysleepnow` 可唤醒，见文末） |
 | ✅ | 充电状态 | 满电后反复响提示音已修复（`SSDT-PSRDBG` 去抖） |
 | ✅ | 引导键盘 | `KeySupportMode=V1`（冷启动可用；热重启后可能失灵，彻底关机再开） |
 | ❌ | 引导触摸板 | 触摸板仅 I2C，固件无 PS/2 鼠标接口，OpenCanopy 不支持 |
+
+---
+
+## 关键改动 0：WEX 0.9.0 + Graphics 0.4.6 + AMFIAnchor（2026-12-27）
+
+从旧组合 WhateverXe 0.6.1 + Graphics 0.3.2 升级到官方最新配套组合：
+
+| 组件 | 版本 | 位置 / 说明 |
+| --- | --- | --- |
+| `WhateverXe.kext` | 0.9.0 | EFI 注入 |
+| `AMFIAnchor.kext` | 0.1.2 | EFI 注入，`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
+| `AMFIAnchorInjector.kext` | 0.1.2 源码树 | codeless，`ExecutablePath = ""`，提供 b00t0x CA anchor |
+| `AMFIPass.kext` | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`；保留 OCLP Modern Audio 根补丁时使用 |
+| `AppleIntelTGLCompat.kext` | 0.8.1 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
+| `AppleIntelTGLGraphics.kext` / `Framebuffer.kext` | 16.0.32 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
+
+`Kernel > Add` 顺序：`Lilu` → `VirtualSMC` → `AMFIAnchor` → `AMFIAnchorInjector` → `AMFIPass` → `WhateverXe` → 其余保持原顺序。boot-args 追加 `-amfipassbeta`。
+
+Graphics 0.4.6 安装包会重建 `/Library/KernelCollections/AuxiliaryKernelExtensions.kc`，并在 macOS 26 把 `/Library/Preferences/FeatureFlags/Domain/CoreMedia.plist` 的 `AllowOnePassMetalScaling` 设为 `false`。
+
+**2026-12-27 实测：**
+
+- `AMFIAnchor`：`InstallStatus = 1`，`LoadedAnchors` 包含 `Provider = org.b00t0x.AMFIAnchorInjector`
+- 加载版本：WhateverXe 0.9.0 / AMFIAnchor 0.1.2 / AMFIPass 1.4.1 / Compat 0.8.1 / Framebuffer & Graphics 16.0.32
+- 图形：Iris Xe 9A49，Metal 2，VRAM 1536MB，内屏 1920×1080，内置音频正常
+- 主动关屏：`pmset displaysleepnow` 后背光 `3→0`、显示管理 `4→1`，触发唤醒后恢复 `3/4`
+
+> ⚠️ 0.9.0 与 0.6.1、0.4.6 与 0.3.2 不能混搭。回滚旧组合时必须同时还原 EFI（旧 WEX + 旧带 `V1.4.1 Mod` 的 AMFIPass）并重装 Graphics 0.3.2。
+> ⚠️ WEX 0.9.0 官方仍未合并 Tiger Lake 系统深睡 CSB 修复；电源守护必须保留。
 
 ---
 
@@ -157,11 +188,11 @@ ACPI > Add: SSDT-PSRDBG.aml
   VoodooI2CServices.kext
   VoodooInput.kext 1.1.7
   VoodooI2CHID.kext
-  AppleIntelTGLCompat.kext / AppleIntelTGLGraphics.kext /
-  AppleIntelTGLGraphicsFramebuffer.kext（WEX 图形栈）
+  AppleIntelTGLCompat.kext（0.8.1）/ AppleIntelTGLGraphics.kext（16.0.32）/
+  AppleIntelTGLGraphicsFramebuffer.kext（16.0.32）（WEX Graphics 0.4.6）
 
 /Library/KernelCollections/AuxiliaryKernelExtensions.kc
-  （kmutil create -n aux 重建；OC 里 VoodooI2C 注入已全部禁用）
+  （Graphics 0.4.6 安装包会自动 kmutil 重建；OC 里 VoodooI2C 注入已全部禁用）
 
 声音依赖 OCLP 的 Modern Audio 根补丁（AppleHDA）
 ```
@@ -172,7 +203,7 @@ ACPI > Add: SSDT-PSRDBG.aml
 
 1. 把 5 个 Voodoo kext 拷到 `/Library/Extensions`
 2. 重建 AuxKC（配方见仓库根目录 [命令.md](../命令.md)）
-3. 装 WEX Graphics pkg（0.3.2）
+3. 装 WEX Graphics pkg（**0.4.6**，配套 WhateverXe **0.9.0**）
 4. 装 OCLP Modern Audio 根补丁
 5. 重启
 
@@ -204,7 +235,8 @@ sudo diskutil mount disk0s1        # 当前是 SYSTEM_DRV
 
 ```text
 -v keepsyms=1 -no_compat_check -allow3d -disablegfxfirmware \
--btlfxallowanyaddr -igfxdvmt debug=0x100 alcid=11 -vi2c-force-polling
+-btlfxallowanyaddr -igfxdvmt debug=0x100 alcid=11 -vi2c-force-polling \
+-amfipassbeta
 ```
 
 **DeviceProperties：**
@@ -326,9 +358,9 @@ launchctl list | grep xiaoxin    → 有 PID      ✅
 开机后 launchd 自动拉起（runs = 1，KeepAlive）  ✅
 ```
 
-### 原因（显示休眠唤醒黑屏，WEX 上游缺陷）
+### 原因与 2026-12-27 状态更新（整机深睡仍禁用）
 
-主动关屏后唤醒，驱动日志：
+WEX 0.6.1 时代主动关屏后唤醒，驱动日志：
 
 ```text
 [IGFB][ERROR][AUX] ddi = 0 Time out: 0x5d40023f
@@ -341,6 +373,12 @@ launchctl list | grep xiaoxin    → 有 PID      ✅
 已排除：背光（`bklt` 恒 65403）、PSR（`-nopsr` 无效）、DVMT（60MB + `-igfxdvmt` 正确）。
 WEX README 明确：*full system sleep/wake unverified*。
 
+**2026-12-27 升级 WEX 0.9.0 + Graphics 0.4.6 后：**
+
+- 主动关屏/显示休眠已在本机实测通过：`pmset displaysleepnow` 后 `AppleBacklightDisplay` 电源状态 `3→0`、`IODisplayWrangler` `4→1`，触发用户活动后恢复到 `3/4`，未再出现 AUX 超时黑屏。
+- 但官方 0.9.0 源码仍没有 Tiger Lake 系统深睡 CSB/S0ix 修复（社区 `-wex-tgl-s0-csb-resync` 分支未合并），**整机深度睡眠/合盖睡眠的唤醒风险依然存在**。
+- 因此 `SleepDisabled=1` 的电源守护继续保留，取消任何整机睡眠；显示休眠可由系统正常处理。
+
 **合盖实测通过（2026-11-04 23:19）：**
 
 ```text
@@ -351,7 +389,7 @@ WEX README 明确：*full system sleep/wake unverified*。
 ### 使用限制
 
 - 合盖可用，但系统继续运行（发热/耗电），别长时间合盖收纳
-- 不要主动关屏（`pmset displaysleepnow` / 设置里的"关闭显示器"）→ 会黑
+- 主动关屏/显示休眠在 0.9.0 已实测可唤醒；但仍保持 `displaysleep 0`，不要依赖系统自动进入整机深睡
 - 长时间收纳先关机；万一黑屏长按电源键
 
 ---
@@ -388,7 +426,7 @@ bcdedit /set {bootmgr} path \EFI\Microsoft\Boot\bootmgfw.efi
 
 | 路径 | 说明 |
 | --- | --- |
-| `EFI/` | 完整可用 EFI（源自 U 盘 ESP） |
+| `EFI/` | 完整可用 EFI（源自内置 ESP，2026-12-27 升级后并已脱敏） |
 | [`../power-policy/`](../power-policy/) | 电源守护脚本 + LaunchDaemon + README（重装后手动安装） |
 | `README.md` | 本文件 |
 | [`../checksums.txt`](../checksums.txt) | `EFI/` 内全部文件的 SHA-256 |
@@ -452,3 +490,7 @@ WEX changelog 中 Tiger Lake 的外部输出只写了 *USB-C DisplayPort Alt Mod
 README 里的 "HDMI" 来自其他测试机型（那些机型 HDMI 直连 DDI）。
 
 **结论：外接显示器在这台机器上不可用。需要多屏只能用其它设备。**
+
+### 2026-12-27 升级后更新
+
+升级到 WhateverXe 0.9.0 + Graphics 0.4.6 后，Tiger Lake 的 HDMI / USB-C 外接显示仍属于上游未解决项（TGL HDMI 相关 issue 仍为 open）。本次升级未在本机重新接外接屏实测；按上游状态与既有实测，外接显示预期仍不可用。

@@ -2,12 +2,13 @@
 
 > Lenovo XiaoXinAir 14ITL 2021（82FF0009CD）· i5-1155G7 / Iris Xe 80EU · 16GB · WD SN730
 > macOS Tahoe 26.7.1 (25G241) · OpenCore 1.0.0 · SMBIOS MacBookPro16,1
+> 驱动版本（2026-12-27 升级）：WhateverXe **0.9.0** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）**
 
 ## 功能状态
 
 | 状态 | 功能 | 说明 |
 | --- | --- | --- |
-| ✅ | 显卡加速 | Iris Xe / Metal 2 / 1536MB（WhateverXe 0.6.1 + `-allow3d`） |
+| ✅ | 显卡加速 | Iris Xe / Metal 2 / 1536MB（WhateverXe 0.9.0 + Graphics 0.4.6 + `-allow3d`） |
 | ✅ | 电池 | 正常 |
 | ✅ | 声音 | 外放 + 耳机麦（OCLP Modern Audio + AppleALC `layout-id=11`） |
 | ✅ | Wi-Fi | itlwm + HeliPort |
@@ -16,7 +17,7 @@
 | ✅ | 合盖 | 不睡眠、硬件关屏、开盖即亮（常驻电源守护，重启自动生效） |
 | ❌ | 外接显示 | 板载 HDMI 与 USB-C DP 均不可用（WEX 驱动限制） |
 | ❌ | 内置麦克风 | DMIC，硬件无解 |
-| ⚠️ | 主动关屏 | 显示休眠唤醒黑屏（WEX 上游缺陷，已禁用睡眠规避） |
+| ✅ | 主动关屏 | 显示休眠唤醒黑屏已修复（WEX 0.9.0 实测 `pmset displaysleepnow` 可唤醒；整机深睡仍禁用） |
 | ✅ | 充电状态 | 满电后反复响提示音已修复（`SSDT-PSRDBG` 去抖，见 FAQ） |
 | ✅ | 引导界面键盘 | `KeySupportMode=V1`，冷启动可用；热重启后可能失灵 |
 | ❌ | 引导界面触摸板 | 触摸板只走 I2C，固件无 PS/2 鼠标接口，OpenCanopy 不支持 |
@@ -32,7 +33,7 @@
 │   └── README.md                            EFI 详细说明与关键改动
 ├── checksums.txt                            EFI 内全部文件的 SHA-256
 ├── 命令.md                                  触摸板 AuxKC 重建命令（历史记录）
-├── power-policy/                            电源守护（防合盖睡眠 → 唤醒黑屏）
+├── power-policy/                            电源守护（防整机深睡/合盖睡眠 → 唤醒黑屏）
 │   ├── README.md
 │   ├── xiaoxin-power-policy.sh
 │   └── local.xiaoxin.powerpolicy.plist
@@ -54,15 +55,16 @@
 
 ## 关键要点
 
+- **图形驱动**：WhateverXe 0.9.0 + Graphics 0.4.6 必须成对；配 AMFIAnchor 0.1.2 + AMFIAnchorInjector + OCLP 官方 AMFIPass 1.4.1（boot-arg `-amfipassbeta`）
 - **触摸板**：两条 DSDT `_CRS` 补丁 + `-vi2c-force-polling` + 系统盘 AuxKC
 - **蓝牙**：IntelBluetoothFirmware / IntelBTPatcher 2.5.3（Tahoe build）+ BlueToolFixup 2.7.2
-- **合盖**：`SleepDisabled` 每次开机都会被 `powerd` 清 0，必须用常驻守护（每 2 秒校验）
+- **合盖/整机深睡**：`SleepDisabled` 每次开机都会被 `powerd` 清 0，必须用常驻守护（每 2 秒校验）；WEX 0.9.0 尚未合并 TGL CSB 修复
 - **充电音效抖动**：EC 状态位瞬时误读 → `SSDT-PSRDBG` 给 `ACAD._PSR` 加 2.5 秒去抖
-- **只恢复 EFI 不够**：触摸板依赖 `/Library/Extensions` + AuxKC，声音依赖 OCLP Modern Audio 根补丁
+- **只恢复 EFI 不够**：触摸板依赖 `/Library/Extensions` + AuxKC，显卡依赖 Graphics 0.4.6 安装包，声音依赖 OCLP Modern Audio 根补丁
 
 ## 已知限制
 
-外接显示、主动关屏、AirDrop/Handoff 在本机不可用；原因与实测日志见
+外接显示（HDMI / USB-C DP）与 AirDrop/Handoff 在本机仍不可用；主动关屏/显示休眠已在 WEX 0.9.0 + Graphics 0.4.6 下实测可唤醒，但**整机深度睡眠/合盖睡眠**仍需用电源守护禁用（上游 TGL CSB 修复未合并）。原因与实测日志见
 [EFI/README.md 文末](EFI/README.md#附加2026-11-04-23302359外接显示实测不可用)，
 Wi-Fi 与其它常见问题见 [FAQ.md](FAQ.md)。
 
