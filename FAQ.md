@@ -19,12 +19,13 @@
 12. [OpenCore 引导界面键盘没反应 / 触摸板不能用](#12-opencore-引导界面键盘没反应--触摸板不能用)
 13. [F12 里没有 OpenCore / 怎么让 Windows 成为默认启动项](#13-f12-里没有-opencore--怎么让-windows-成为默认启动项)
 14. [2026-12-27 升级：WhateverXe 0.9.0 + Graphics 0.4.6 + AMFIAnchor](#14-2026-12-27-升级whateverxe-090--graphics-046--amfianchor)
+15. [F5/F6 亮度键与最大亮度：长按后亮度条为什么比点按短一点？](#15-f5f6-亮度键与最大亮度长按后亮度条为什么比点按短一点)
 
 ---
 
 ## 1. 为什么必须是 26.7.1，不能升 26.7.2？
 
-本机固定在 **macOS 26.7.1（build 25G241）**，搭配 WhateverXe **0.9.0** + WhateverXe-Graphics **0.4.6** 实测可用。
+本机固定在 **macOS 26.7.1（build 25G241）**，搭配 WhateverXe **0.9.0（本机 TGL PWM 修复版）** + WhateverXe-Graphics **0.4.6** 实测可用。
 历史经验是 26.7 / 26.7.2 的 build（`25G229` / `25G332`）与图形驱动 ABI 不一致时，
 `-allow3d` 会直接 panic（`IOAccelTask::release` / `IOAcceleratorFamily2`）。
 
@@ -83,7 +84,7 @@ defaults read /System/Library/CoreServices/OpenCore-Legacy-Patcher.plist 2>/dev/
 
 **不需要。**
 
-- 显卡加速由 **WhateverXe 0.9.0 + WhateverXe-Graphics 0.4.6 + `-allow3d`** 提供（Iris Xe / Metal 2 / 1536MB）。
+- 显卡加速由 **WhateverXe 0.9.0（本机 TGL PWM 修复版）+ WhateverXe-Graphics 0.4.6 + `-allow3d`** 提供（Iris Xe / Metal 2 / 1536MB）。
 - OCLP 上游已经移除了 Iris Xe 的根补丁，装 OCLP 也不会让核显更好。
 - 本机的 OCLP **只用于声卡的 Modern Audio**。
 
@@ -352,8 +353,9 @@ bcdedit /set {bootmgr} path \EFI\Microsoft\Boot\bootmgfw.efi
 
 | 组件 | 版本 | 备注 |
 | --- | --- | --- |
-| WhateverXe | 0.9.0 | EFI 注入 |
+| WhateverXe | 0.9.0（本机 TGL PWM 修复版） | EFI 注入，见第 15 条 |
 | WhateverXe-Graphics | 0.4.6 | `/Library/Extensions` + GPUBundles + AuxKC |
+| BrightnessKeys | 1.0.3 | EFI 注入，位于 `WhateverXe` 之后，见第 15 条 |
 | AMFIAnchor | 0.1.2 | EFI 注入，依赖 Lilu；`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
 | AMFIAnchorInjector | 1.0.0（随 AMFIAnchor 0.1.2 源码树） | codeless anchor，提供 b00t0x CA |
 | AMFIPass | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`，配合 Modern Audio 根补丁 |
@@ -362,7 +364,7 @@ bcdedit /set {bootmgr} path \EFI\Microsoft\Boot\bootmgfw.efi
 
 ```text
 Kernel/Add 顺序：
-  Lilu → VirtualSMC → AMFIAnchor → AMFIAnchorInjector → AMFIPass → WhateverXe → 其余保持原顺序
+  Lilu → VirtualSMC → AMFIAnchor → AMFIAnchorInjector → AMFIPass → WhateverXe → BrightnessKeys → 其余保持原顺序
 
 boot-args 追加：
   -amfipassbeta
@@ -386,3 +388,48 @@ boot-args 追加：
 
 **回滚注意：** 若要回到 0.6.1 + 0.3.2，需要同时恢复旧 EFI（含旧版 `AMFIPass.kext` `V1.4.1 Mod`）
 并重装 Graphics 0.3.2 pkg，不能只换其中一项。
+
+---
+
+## 15. F5/F6 亮度键与最大亮度：长按后亮度条为什么比点按短一点？
+
+### 按键与驱动
+
+- F5（降低）/ F6（提高）亮度键由 `BrightnessKeys.kext` **1.0.3** 接管，位于 `Kernel > Add` 中 `WhateverXe` 之后（`Enabled = true`）。
+  它把 ACPI 亮度键事件（`0x86`/`0x87`）转成 NX 亮度上调/下调事件。
+- 实测亮度按键为 **1/16 步进**。DisplayServices 的 `brightness` 与 `linear` 映射是非线性的
+  （例如 brightness `0.5` ↔ linear `0.076143`；linear `0.5` ↔ brightness `0.8691406`）。
+
+### 冷启动最大亮度问题（上游 issue #325）
+
+- Tiger Lake 冷启动时 BIOS 把 PCH PWM 周期寄存器 `0xC8254` 留在 `0x17700`（96000）。
+- 官方 WhateverXe 0.9.0 按 `controller+0xE60 = 0x4571`（17777）计算 duty 并直接写 `0xC8258`，
+  最大占空比只有 `17777/96000 ≈ 18.5%` —— 所以以前 F5/F6 即使调到顶，也远不是面板最大亮度。
+  对应上游 `b00t0x/WhateverXe` issue [#325](https://github.com/b00t0x/WhateverXe/issues/325)，官方 0.9.0 未包含修复。
+- 本仓库 EFI 里的 `WhateverXe.kext` 是基于官方 0.9.0 源码的本机修复版：写 `0xC8258` 前，
+  按实际 `0xC8254` 周期等比缩放 duty；不修改周期寄存器本身，休眠唤醒后周期一致会自动跳过。
+  补丁与二进制校验值见 [EFI/README.md 关键改动 5](EFI/README.md#关键改动-5亮度快捷键与-tiger-lake-冷启动-pwm-修复2026-12-28) 和 [patches/](patches/)。
+- 修复后实测（2026-12-28 重启）：`TGLBacklightPWM` duty=`0x1763E`（95806）/ period=`0x17700`（96000），
+  占空比约 **99.8%**；DisplayServices `brightness=1.0`、`linear=1.0`；
+  ioreg `brightness=1024/1024`、`linear-brightness=65403/65403`。
+
+### 为什么长按后 HUD 白条比点按短一点？
+
+这是 HUD 白条显示/动画的差值，**不是实际亮度没到顶**：
+
+| 场景 | HUD 白条终点 | 实际亮度（DisplayServices） |
+| --- | --- | --- |
+| 点按 F6 到顶 | 满格（录屏 1348.55px / 实时 1831.84px） | `brightness=1.0`，`linear=1.0` |
+| 长按 F6 到顶 | 比满格短约 3px（录屏 1345.57px / 实时 1828.73px，约 1.4%） | `brightness=1.0`，`linear=1.0` |
+
+- 用户录屏（1440×810）逐帧量化：长按两段稳定在 1345.56–1345.57px，点按稳定在 1348.55px，差约 2.98px。
+- 实时录屏（1920×1080）复现：长按到顶 1828.73px，单次到顶 1831.84px，差约 3.11px。
+- 两种情况下 `DisplayServicesGetBrightness` / `GetLinearBrightness` 都是 `1.0`，PWM 占空比约 99.8% ——
+  屏幕实际已达到最大亮度。
+- 结论：长按/连续 NX 事件到顶时，macOS 26 的 HUD 白条会停得略短一点；不是 16 级中的最后一格缺失，
+  不需要改 `BrightnessKeys` 或 WhateverXe。
+- 注意：HUD 白条像素位置在中间亮度也不严格等于实际亮度值；判断实际亮度以 DisplayServices 读回或
+  ioreg PWM 为准。`bklt` 属性固定显示 65403，也不要拿它当亮度依据。
+
+> 整机深度睡眠仍未启用：WEX 0.9.0 未合并 TGL S0ix/CSB 唤醒修复，继续保留 `SleepDisabled=1`
+> 电源守护（`displaysleep=0`、`lowpowermode=0`）；主动关屏/显示休眠可用。

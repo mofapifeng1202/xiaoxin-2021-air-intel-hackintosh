@@ -1,9 +1,9 @@
 # 联想小新 Air 14ITL 2021 · macOS Tahoe 26.7.1 黑苹果 EFI
 
-> **备份时间**：2026-12-27（升级后，已脱敏）
+> **备份时间**：2026-12-27（升级后）、2026-12-28（亮度补丁，已脱敏）
 > **备份来源**：内置 ESP（`disk0s1`，卷标 `SYSTEM_DRV`）→ 本仓库 `EFI/`
-> **驱动版本**：WhateverXe **0.9.0** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）**
-> **状态**：显卡 / 电池 / 声音 / Wi-Fi / 蓝牙 / 触摸板 / 合盖 / 主动关屏全部可用（整机深度睡眠仍由电源守护禁用）
+> **驱动版本**：WhateverXe **0.9.0（本机 TGL 冷启动 PWM 修复版）** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）** · BrightnessKeys **1.0.3**
+> **状态**：显卡 / 电池 / 声音 / Wi-Fi / 蓝牙 / 触摸板 / 亮度快捷键 / 合盖 / 主动关屏全部可用（整机深度睡眠仍由电源守护禁用）
 
 ## 机器
 
@@ -24,7 +24,7 @@
 
 - macOS Tahoe **26.7.1 (25G241)**
 - OpenCore **1.0.0**
-- WEX 组合：WhateverXe **0.9.0** + WhateverXe-Graphics **0.4.6** + AMFIAnchor **0.1.2**
+- WEX 组合：WhateverXe **0.9.0（本机 TGL PWM 修复版）** + WhateverXe-Graphics **0.4.6** + AMFIAnchor **0.1.2** + BrightnessKeys **1.0.3**
 - 引导：内置 ESP（`disk0s1`，卷标 `SYSTEM_DRV`）；保留 `EFI/Microsoft` Windows 引导，OC 菜单默认停在 Windows、超时 10 秒
 - 时区：`Asia/Shanghai`
 
@@ -39,6 +39,7 @@
 | ✅ | Wi-Fi | itlwm 2.3.0 + HeliPort 1.5.0 |
 | ✅ | 蓝牙 | AX201，`THIRD_PARTY_DONGLE`，可配对连接 |
 | ✅ | 触摸板 | I2C `0x2C`，polling 模式 |
+| ✅ | 亮度快捷键 | F5/F6，`BrightnessKeys.kext` 1.0.3，每次 1/16 步进；修复版 WhateverXe 解除冷启动最大亮度 18.5% 限制（见改动 5） |
 | ✅ | 合盖 | 合盖不睡眠、硬件关屏、开盖即亮（常驻守护钉住 `SleepDisabled=1`，重启自动生效；0.9.0 仍未合并整机深睡 CSB 修复） |
 | ❌ | 外接显示 | 板载 HDMI 与 USB-C DP 均不可用（WEX 0.9.0 / Graphics 0.4.6 限制，见文末） |
 | ✅ | 主动关屏 | 显示休眠唤醒黑屏已修复（WEX 0.9.0 实测 `pmset displaysleepnow` 可唤醒，见文末） |
@@ -54,14 +55,15 @@
 
 | 组件 | 版本 | 位置 / 说明 |
 | --- | --- | --- |
-| `WhateverXe.kext` | 0.9.0 | EFI 注入 |
+| `WhateverXe.kext` | 0.9.0 | EFI 注入；2026-12-28 起为本机 TGL 冷启动 PWM 修复版，见改动 5 |
+| `BrightnessKeys.kext` | 1.0.3 | EFI 注入，位于 `WhateverXe` 之后，见改动 5 |
 | `AMFIAnchor.kext` | 0.1.2 | EFI 注入，`MinKernel 20.0.0` / `MaxKernel 25.99.99` |
 | `AMFIAnchorInjector.kext` | 1.0.0（随 AMFIAnchor 0.1.2 源码树） | codeless，`ExecutablePath = ""`，提供 b00t0x CA anchor |
 | `AMFIPass.kext` | 1.4.1（OCLP 官方） | 替换旧 `V1.4.1 Mod`；保留 OCLP Modern Audio 根补丁时使用 |
 | `AppleIntelTGLCompat.kext` | 0.8.1 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
 | `AppleIntelTGLGraphics.kext` / `Framebuffer.kext` | 16.0.32 | `/Library/Extensions`，由 Graphics 0.4.6 pkg 安装 |
 
-`Kernel > Add` 顺序：`Lilu` → `VirtualSMC` → `AMFIAnchor` → `AMFIAnchorInjector` → `AMFIPass` → `WhateverXe` → 其余保持原顺序。boot-args 追加 `-amfipassbeta`。
+`Kernel > Add` 顺序：`Lilu` → `VirtualSMC` → `AMFIAnchor` → `AMFIAnchorInjector` → `AMFIPass` → `WhateverXe` → `BrightnessKeys` → 其余保持原顺序。boot-args 追加 `-amfipassbeta`。
 
 Graphics 0.4.6 安装包会重建 `/Library/KernelCollections/AuxiliaryKernelExtensions.kc`，并在 macOS 26 把 `/Library/Preferences/FeatureFlags/Domain/CoreMedia.plist` 的 `AllowOnePassMetalScaling` 设为 `false`。
 
@@ -174,6 +176,55 @@ ACPI > Add: SSDT-PSRDBG.aml
 [acpi-psr/](../acpi-psr/)，完整分析见 [FAQ 第 11 条](../FAQ.md#11-充满电后反复响充电提示音)。
 
 > 代价：真实拔掉电源后，状态栏约 2.5 秒才切到电池；插回是立即的。
+
+---
+
+## 关键改动 5：亮度快捷键与 Tiger Lake 冷启动 PWM 修复（2026-12-28）
+
+### 5.1 BrightnessKeys
+
+| 项目 | 内容 |
+| --- | --- |
+| Kext | `BrightnessKeys.kext` 1.0.3（acidanthera/BrightnessKeys） |
+| 位置 | `Kernel > Add` 中 `WhateverXe` 之后，`Enabled = true` |
+| 作用 | 把 ACPI 亮度键事件（`0x86`/`0x87`）转成 NX 亮度上调/下调事件 |
+
+本机 F5（降低）/ F6（提高）调节亮度实测正常，每次 1/16 步进。
+
+### 5.2 问题：冷启动最大亮度只有约 18.5%
+
+- Tiger Lake 冷启动时 BIOS 把 PCH PWM 周期 `0xC8254` 留在 `0x17700`（96000）。
+- WhateverXe 按 `controller+0xE60 = 0x4571`（17777）计算 duty 并直接写入 `0xC8258`，最大 duty 只有 `17777/96000 ≈ 18.5%`。
+- 因此 F5/F6 看起来能调，但到顶时背光远未达到面板最大亮度；对应上游 `b00t0x/WhateverXe` issue #325，官方 0.9.0 未包含修复。
+
+### 5.3 本机补丁
+
+基于官方 WhateverXe 0.9.0 源码（tag `0.9.0`），仅修改 `WhateverXe/kern_xe.cpp` 的 `wrapTGLRegisterWrite`：写 `0xC8258` 前，用 `orgTGLRegisterRead` 读取实际 `0xC8254`，把 duty 从目标周期等比缩放到实际周期（四舍五入并 clamp 到 `curPeriod`）。
+
+- 不改 `0xC8250/0xC8254` 周期寄存器；`curPeriod == targetPeriod` 时自动跳过（睡眠唤醒后周期一致）。
+- 生效条件：`tglActive`、`reg == 0xC8258`、`orgTGLRegisterRead` 可用、`ctl+0xC40 == access`（控制器匹配）、周期范围 `100..0x100000`、`value <= targetPeriod`。
+- 没有加 `panel.valid && pwmPresent` 前置判断：本机 VBT 解析为 `Conflict`，`firmwarePorts.panel.valid = 0`，加上会直接失效。
+- 补丁文件与构建说明见 [`../patches/`](../patches/)。
+
+### 5.4 二进制与校验
+
+```text
+官方 WhateverXe 0.9.0  SHA-256: 3f5af800b8dab5b435e56da0bfdce9f4dcf39cc117ddb330107904f715948989
+本机修复版           SHA-256: 9942278f9ed0f9b5b5bb3df49d401652f68c69550a56f9476d9bbca57a435917
+```
+
+构建使用官方 `tools/build.py --release`，`CFBundleVersion` 保持 `0.9.0`；补丁前后 `kern_xe.cpp` 的 SHA-256 记录在 `patches/README.md`。
+
+### 5.5 重启后实测（2026-12-28）
+
+- 加载的 WhateverXe UUID：`D4AB1E21-4C21-3DA9-AEAA-D8C88ED8AE59`
+- `TGLBacklightPWM`：duty `0x1763E`（95806）/ period `0x17700`（96000），占空比约 99.8%
+- DisplayServices：`brightness=1.0`、`linear=1.0`
+- ioreg：`brightness=1024/1024`、`linear-brightness=65403/65403`（`bklt` 固定显示 65403，不作为亮度依据）
+- 电源策略未改动：`SleepDisabled=1`、`displaysleep=0`、`lowpowermode=0`
+
+> F5/F6 长按到顶时 HUD 白条会停在略短于点按到顶的位置（约 3px / 1.4%），但实际亮度已到顶；原因与逐帧数据见 [FAQ 第 15 条](../FAQ.md#15-f5f6-亮度键与最大亮度长按后亮度条为什么比点按短一点)。
+> 回滚：换回官方 0.9.0 `WhateverXe` 二进制即可（BrightnessKeys 可保留），但冷启动最大亮度会回到约 18.5%。
 
 ---
 

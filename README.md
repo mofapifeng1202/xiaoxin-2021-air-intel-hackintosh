@@ -2,7 +2,7 @@
 
 > Lenovo XiaoXinAir 14ITL 2021（82FF0009CD）· i5-1155G7 / Iris Xe 80EU · 16GB · WD SN730
 > macOS Tahoe 26.7.1 (25G241) · OpenCore 1.0.0 · SMBIOS MacBookPro16,1
-> 驱动版本（2026-12-27 升级）：WhateverXe **0.9.0** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）**
+> 驱动版本（2026-12-27 升级，2026-12-28 亮度补丁）：WhateverXe **0.9.0（本机 TGL 冷启动 PWM 修复版）** · WhateverXe-Graphics **0.4.6** · AMFIAnchor **0.1.2** · AMFIPass **1.4.1（OCLP 官方）** · BrightnessKeys **1.0.3**
 
 ## 功能状态
 
@@ -14,6 +14,7 @@
 | ✅ | Wi-Fi | itlwm + HeliPort |
 | ✅ | 蓝牙 | Intel AX201（Tahoe 专用 kext + NVRAM 变量） |
 | ✅ | 触摸板 | I2C `0x2C` + polling 模式 |
+| ✅ | 亮度快捷键 | F5/F6（`BrightnessKeys.kext` 1.0.3），1/16 步进；修复版 WhateverXe 解除冷启动最大亮度 18.5% 限制（见 FAQ 15） |
 | ✅ | 合盖 | 不睡眠、硬件关屏、开盖即亮（常驻电源守护，重启自动生效） |
 | ❌ | 外接显示 | 板载 HDMI 与 USB-C DP 均不可用（WEX 驱动限制） |
 | ❌ | 内置麦克风 | DMIC，硬件无解 |
@@ -37,6 +38,9 @@
 │   ├── README.md
 │   ├── xiaoxin-power-policy.sh
 │   └── local.xiaoxin.powerpolicy.plist
+├── patches/                                 本机修改补丁（WhateverXe 0.9.0 TGL 冷启动 PWM）
+│   ├── README.md
+│   └── WhateverXe-0.9.0-tgl-pwm-duty-scale.patch
 ├── config.plist.*                           config 历史快照（已脱敏）
 ├── verify-touchpad.sh / verify-bluetooth.sh 验证脚本
 ├── wake-monitor*.sh / test-display-sleep.sh 休眠/唤醒诊断脚本
@@ -56,6 +60,7 @@
 ## 关键要点
 
 - **图形驱动**：WhateverXe 0.9.0 + Graphics 0.4.6 必须成对；配 AMFIAnchor 0.1.2 + AMFIAnchorInjector + OCLP 官方 AMFIPass 1.4.1（boot-arg `-amfipassbeta`）
+- **亮度**：`BrightnessKeys.kext` 1.0.3（F5/F6）；EFI 内 WhateverXe 为基于上游 issue #325 的本机修复版，冷启动 PWM 占空比可达 99.8%，补丁见 `patches/`
 - **触摸板**：两条 DSDT `_CRS` 补丁 + `-vi2c-force-polling` + 系统盘 AuxKC
 - **蓝牙**：IntelBluetoothFirmware / IntelBTPatcher 2.5.3（Tahoe build）+ BlueToolFixup 2.7.2
 - **合盖/整机深睡**：`SleepDisabled` 每次开机都会被 `powerd` 清 0，必须用常驻守护（每 2 秒校验）；WEX 0.9.0 尚未合并 TGL CSB 修复
